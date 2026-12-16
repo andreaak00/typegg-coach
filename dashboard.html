@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TypeGG Coach</title>
+  <link rel="icon" href="icons/icon32.png">
+  <link rel="stylesheet" href="dashboard.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img src="icons/icon48.png" alt="" width="28" height="28">
+      <div>
+        <div class="brand-name">TypeGG Coach</div>
+        <div class="brand-sub">estensione non ufficiale</div>
+      </div>
+    </div>
+    <div class="top-right">
+      <div class="user-chip" id="userChip" hidden>
+        <img id="userAvatar" alt="" width="28" height="28">
+        <div>
+          <div id="userName" class="user-name"></div>
+          <div id="lastRun" class="muted small"></div>
+        </div>
+      </div>
+      <button class="btn primary" id="runBtn" type="button">Aggiorna analisi</button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <details class="card settings" id="settingsBox">
+      <summary><span>Impostazioni</span><span class="muted small" id="settingsHint"></span></summary>
+      <form id="settingsForm" class="settings-grid" autocomplete="off">
+        <label>Username TypeGG
+          <input id="username" type="text" placeholder="es. andreaak" required spellcheck="false">
+        </label>
+        <label>API key <span class="muted small">(per leggere i tuoi replay)</span>
+          <div class="pw">
+            <input id="apiKey" type="password" placeholder="tgg_…" spellcheck="false">
+            <button type="button" class="btn ghost small" id="toggleKey">Mostra</button>
+          </div>
+          <span class="help">Su typegg.io: <b>Settings → Developers</b> → genera la chiave. Resta salvata solo in questo browser e viene inviata solo ad api.typegg.io.</span>
+        </label>
+        <label>Lingua dei testi
+          <select id="universe">
+            <option value="en">Inglese</option>
+            <option value="it">Italiano</option>
+            <option value="es">Spagnolo</option>
+            <option value="fr">Francese</option>
+            <option value="de">Tedesco</option>
+            <option value="pt">Portoghese</option>
+            <option value="nl">Olandese</option>
+            <option value="id">Indonesiano</option>
+            <option value="vi">Vietnamita</option>
+            <option value="tr">Turco</option>
+            <option value="ru">Russo</option>
+          </select>
+        </label>
+        <label>Tentativi che pensi di fare per testo
+          <input id="planned" type="number" min="1" max="50" value="5">
+          <span class="help">Più tentativi = PB stimato più alto (calibrato sui tuoi dati).</span>
+        </label>
+        <label>Replay da analizzare
+          <select id="maxReplays">
+            <option value="400">400 (veloce)</option>
+            <option value="1200" selected>1.200 (consigliato)</option>
+            <option value="3000">3.000 (più preciso, più lento)</option>
+          </select>
+        </label>
+        <div class="settings-actions">
+          <button class="btn primary" type="submit">Salva e analizza</button>
+          <button class="btn ghost" type="button" id="clearCache">Svuota cache</button>
+        </div>
+      </form>
+    </details>
+
+    <section class="card progress" id="progressBox" hidden>
+      <div class="progress-head">
+        <span id="progressText">Preparazione…</span>
+        <span id="progressPct" class="muted">0%</span>
+      </div>
+      <div class="bar"><div id="progressBar"></div></div>
+      <ol id="progressLog" class="log"></ol>
+    </section>
+
+    <section class="alert" id="alertBox" hidden></section>
+
+    <section class="stats" id="statsRow" hidden>
+      <div class="stat"><div class="stat-label">Velocità massima</div><div class="stat-value" id="stBest">–</div><div class="stat-sub">record WPM sui testi ranked</div></div>
+      <div class="stat"><div class="stat-label">pp totali</div><div class="stat-value" id="stPp">–</div><div class="stat-sub" id="stPpSub"></div></div>
+      <div class="stat"><div class="stat-label">Replay analizzati</div><div class="stat-value" id="stRep">–</div><div class="stat-sub" id="stRepSub"></div></div>
+      <div class="stat"><div class="stat-label">Errore tipico della stima</div><div class="stat-value" id="stErr">–</div><div class="stat-sub" id="stErrSub"></div></div>
+    </section>
+
+    <nav class="tabs" id="tabs" hidden role="tablist">
+      <button role="tab" data-tab="speed" class="active">Più veloci</button>
+      <button role="tab" data-tab="pp">Più pp</button>
+      <button role="tab" data-tab="style">Il mio stile</button>
+      <button role="tab" data-tab="about">Come funziona</button>
+    </nav>
+
+    <section id="tab-speed" class="tabpanel" hidden>
+      <p class="lead">Testi dove il modello prevede la tua velocità più alta. Ottimi per alzare il tuo <b>record WPM</b>.</p>
+      <div class="filters" data-list="speed">
+        <input type="search" class="f-search" placeholder="Cerca testo, titolo, autore…">
+        <label>Lunghezza <input type="number" class="f-min" placeholder="min" min="0"> – <input type="number" class="f-max" placeholder="max" min="0"></label>
+        <select class="f-played">
+          <option value="all">Tutti i testi</option>
+          <option value="new">Solo mai giocati</option>
+          <option value="played">Solo già giocati</option>
+        </select>
+        <select class="f-sort">
+          <option value="w">Ordina per WPM stimato</option>
+          <option value="pBeat">Ordina per prob. di nuovo record</option>
+          <option value="room">Ordina per margine sul tuo PB</option>
+        </select>
+      </div>
+      <div class="table-wrap"><table class="list" id="speedTable"></table></div>
+      <button class="btn ghost more" data-more="speed" type="button">Mostra altri</button>
+    </section>
+
+    <section id="tab-pp" class="tabpanel" hidden>
+      <p class="lead">Testi dove un nuovo PB alla velocità stimata aumenterebbe di più i tuoi <b>pp totali</b> (somma pesata dei tuoi 250 migliori).</p>
+      <div class="filters" data-list="pp">
+        <input type="search" class="f-search" placeholder="Cerca testo, titolo, autore…">
+        <label>Lunghezza <input type="number" class="f-min" placeholder="min" min="0"> – <input type="number" class="f-max" placeholder="max" min="0"></label>
+        <select class="f-played">
+          <option value="all">Tutti i testi</option>
+          <option value="new">Solo mai giocati</option>
+          <option value="played">Solo già giocati</option>
+        </select>
+        <select class="f-sort">
+          <option value="gain">Ordina per pp totali guadagnati</option>
+          <option value="gpm">Ordina per guadagno al minuto</option>
+          <option value="pp">Ordina per pp del testo</option>
+        </select>
+      </div>
+      <div class="table-wrap"><table class="list" id="ppTable"></table></div>
+      <button class="btn ghost more" data-more="pp" type="button">Mostra altri</button>
+    </section>
+
+    <section id="tab-style" class="tabpanel" hidden>
+      <div id="styleBody"></div>
+    </section>
+
+    <section id="tab-about" class="tabpanel" hidden>
+      <div id="aboutBody"></div>
+    </section>
+
+    <section class="empty card" id="emptyBox" hidden>
+      <h2>Benvenuto</h2>
+      <p>Inserisci il tuo username e la tua API key nelle impostazioni, poi premi <b>Salva e analizza</b>. La prima analisi scarica il catalogo dei testi e i tuoi replay: ci vuole circa un minuto.</p>
+    </section>
+  </main>
+
+  <script src="lib/store.js"></script>
+  <script src="lib/api.js"></script>
+  <script src="dashboard.js"></script>
+</body>
+</html>
